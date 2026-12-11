@@ -139,6 +139,8 @@ static void cmd_team_create(ClientSlot *cli, int n, const char *team_name) {
         return;
     }
 
+    req_clear_user(cli->username); /* yeu cau / loi moi cu cua nguoi nay het hieu luc */
+
     char msg[128];
     snprintf(msg, sizeof(msg), "%s created team %s", cli->username, team_name);
     log_event("TEAM", msg);
@@ -227,7 +229,7 @@ static void cmd_team_kick(ClientSlot *cli, int n, const char *target) {
     snprintf(msg, sizeof(msg), "EVT KICKED %s", t->name);
     send_to_user(target, msg);
     snprintf(msg, sizeof(msg), "EVT MEMBER_LEFT %s", target);
-    notify_team(t, cli->username, msg);
+    notify_team(t, NULL, msg);
     snprintf(msg, sizeof(msg), "%s kicked %s from team %s", cli->username, target, t->name);
     log_event("TEAM", msg);
 
@@ -249,6 +251,10 @@ static void cmd_team_join(ClientSlot *cli, int n, const char *team_name) {
     Team *t = team_find(team_name);
     if (!t) {
         send_line(cli->fd, "ERR 404 team not found");
+        return;
+    }
+    if (match_find_by_team(t->name)) {
+        send_line(cli->fd, "ERR 412 team is in a match");
         return;
     }
     if (t->member_count >= MAX_TEAM_SIZE) {
@@ -481,6 +487,10 @@ static void cmd_challenge(ClientSlot *cli, int n, const char *target_team) {
         send_line(cli->fd, "ERR 400 cannot challenge own team");
         return;
     }
+    if (match_find_by_team(enemy->name)) {
+        send_line(cli->fd, "ERR 412 team is in a match");
+        return;
+    }
     int rc = challenge_add(my_team->name, enemy->name);
     if (rc != TEAM_OK) {
         send_team_err(cli->fd, rc);
@@ -564,7 +574,7 @@ static void cmd_challenge_decline(ClientSlot *cli, int n, const char *from_team)
     if (sender) {
         char msg[128];
         snprintf(msg, sizeof(msg), "EVT CHALLENGE_DECLINED %s", my_team->name);
-        send_to_user(sender->members[0], msg);
+        notify_team(sender, NULL, msg);
     }
     char msg[128];
     snprintf(msg, sizeof(msg), "%s declined challenge from %s", my_team->name, from_team);
@@ -726,9 +736,10 @@ static void check_chest_spawns(void) {
     time_t now = time(NULL);
     for (int i = 0; i < MAX_MATCHES; i++) {
         Match *m = match_at(i);
-        if (!m || now - m->last_chest_at < CHEST_SPAWN_SEC) continue;
+        if (!m || now < m->next_chest_at) continue;
 
-        m->last_chest_at = now;
+        m->next_chest_at = now + CHEST_SPAWN_MIN_SEC +
+                           rand() % (CHEST_SPAWN_MAX_SEC - CHEST_SPAWN_MIN_SEC + 1);
         Chest *c = chest_spawn(m->id);
         if (!c) continue;
 
@@ -754,8 +765,9 @@ static void check_chest_spawns(void) {
 static void cmd_open_chest(ClientSlot *cli, const char *raw_line) {
     int chest_id = 0;
     int offset = 0;
-    if (sscanf(raw_line, "OPEN_CHEST %d %n", &chest_id, &offset) < 1 ||
-        offset == 0 || raw_line[offset] == '\0') {
+    if (sscanf(raw_line, " OPEN_CHEST %d%n", &chest_id, &offset) < 1 ||
+        (raw_line[offset] != ' ' && raw_line[offset] != '\t') ||
+        raw_line[offset + strspn(raw_line + offset, " \t")] == '\0') {
         send_line(cli->fd, "ERR 400 usage: OPEN_CHEST <chest_id> <answer>");
         return;
     }
@@ -1056,18 +1068,37 @@ static int is_blocked_in_match(const char *cmd) {
     return 0;
 }
 
+/* So tham so toi da cua tung lenh (OPEN_CHEST lay ca phan con lai nen khong xet) */
+static int max_args(const char *cmd) {
+    static const char *none[] = {
+        CMD_PING, CMD_LOGOUT, CMD_WHOAMI, CMD_TEAM_LIST, CMD_TEAM_DELETE,
+        CMD_TEAM_LEAVE, CMD_START, CMD_STATUS, CMD_SHIPS,
+    };
+    if (strcmp(cmd, CMD_REGISTER) == 0 || strcmp(cmd, CMD_LOGIN) == 0 ||
+        strcmp(cmd, CMD_BUY) == 0 || strcmp(cmd, CMD_ATTACK) == 0) return 2;
+    for (size_t i = 0; i < sizeof(none) / sizeof(none[0]); i++) {
+        if (strcmp(cmd, none[i]) == 0) return 0;
+    }
+    return 1;
+}
+
 /* ======================================================= */
 
 static void handle_line(ClientSlot *cli, const char *line) {
     int fd = cli->fd;
     char cmd[32], arg1[64], arg2[64], extra[2];
     int n = sscanf(line, "%31s %63s %63s %1s", cmd, arg1, arg2, extra); /* extra: bat tham so thua */
-    if (n <= 0) return;
+    if (n <= 0) {
+        send_line(fd, "ERR 400 empty command"); /* moi dong deu co dung 1 phan hoi */
+        return;
+    }
     char who[sizeof(cli->username)]; /* user luc gui yeu cau (LOGIN/LOGOUT se doi) */
     snprintf(who, sizeof(who), "%s", cli->logged_in ? cli->username : "-");
     last_reply[0] = '\0';
 
-    if (strcmp(cmd, CMD_PING) == 0) {
+    if (strcmp(cmd, CMD_OPEN_CHEST) != 0 && n - 1 > max_args(cmd)) {
+        send_line(fd, "ERR 400 too many arguments");
+    } else if (strcmp(cmd, CMD_PING) == 0) {
         send_line(fd, "OK PONG");
     } else if (strcmp(cmd, CMD_REGISTER) == 0) {
         if (n != 3) {
@@ -1090,21 +1121,21 @@ static void handle_line(ClientSlot *cli, const char *line) {
             send_line(fd, "ERR 400 usage: LOGIN <user> <pass>");
         } else if (cli->logged_in) {
             send_line(fd, "ERR 412 already logged in");
-        } else if (is_user_online(arg1)) {
-            send_line(fd, "ERR 410 account already online");
         } else {
             int rc = auth_login(arg1, arg2);
-            if (rc == AUTH_OK) {
+            if (rc == AUTH_ERR_NO_USER) {
+                send_line(fd, "ERR 404 account not found");
+            } else if (rc != AUTH_OK) {
+                send_line(fd, "ERR 420 wrong password");
+            } else if (is_user_online(arg1)) {
+                send_line(fd, "ERR 410 account already online");
+            } else {
                 cli->logged_in = 1;
                 snprintf(cli->username, sizeof(cli->username), "%.31s", arg1);
                 log_event("AUTH", "User logged in");
                 char resp[64];
                 snprintf(resp, sizeof(resp), "OK LOGIN %s", cli->username);
                 send_line(fd, resp);
-            } else if (rc == AUTH_ERR_NO_USER) {
-                send_line(fd, "ERR 404 account not found");
-            } else {
-                send_line(fd, "ERR 420 wrong password");
             }
         }
     } else if (strcmp(cmd, CMD_LOGOUT) == 0) {
@@ -1186,6 +1217,10 @@ static void handle_line(ClientSlot *cli, const char *line) {
 int main(int argc, char *argv[]) {
     signal(SIGPIPE, SIG_IGN);
     int port = (argc > 1) ? atoi(argv[1]) : DEFAULT_PORT;
+    if (port < 1 || port > 65535) {
+        fprintf(stderr, "Cong khong hop le: %s\n", argv[1]);
+        return 1;
+    }
 
     int listen_fd = socket(AF_INET, SOCK_STREAM, 0);
     if (listen_fd < 0) {
@@ -1240,6 +1275,7 @@ int main(int argc, char *argv[]) {
 
         struct timeval tv = {1, 0};
         if (select(max_fd + 1, &readfds, NULL, NULL, &tv) < 0) {
+            if (errno == EINTR) continue;
             perror("select");
             break;
         }
@@ -1269,7 +1305,10 @@ int main(int argc, char *argv[]) {
                         break;
                     }
                 }
-                if (!added) close(cfd);
+                if (!added) {
+                    send_line(cfd, "ERR 500 server is full");
+                    close(cfd);
+                }
             }
         }
 
@@ -1284,9 +1323,10 @@ int main(int argc, char *argv[]) {
                 continue;
             }
 
-            char line[BUF_SIZE];
+            char line[sizeof(clients[i].lb.buf)];
             while (lb_pop_line(&clients[i].lb, line, sizeof(line)) == 1) {
-                handle_line(&clients[i], line);
+                if (strlen(line) >= BUF_SIZE) send_line(cfd, "ERR 400 line too long");
+                else handle_line(&clients[i], line);
             }
         }
     }

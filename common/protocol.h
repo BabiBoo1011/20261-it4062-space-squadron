@@ -76,6 +76,8 @@
 #define CMD_ATTACK     "ATTACK"
 
 #define REQUEST_TIMEOUT_SEC 120
-#define CHEST_SPAWN_SEC     15
+#define CHEST_FIRST_SEC     3  /* ruong dau tien sau khi vao tran */
+#define CHEST_SPAWN_MIN_SEC 10 /* cac ruong sau: cach nhau ngau nhien */
+#define CHEST_SPAWN_MAX_SEC 20
 
 #endif

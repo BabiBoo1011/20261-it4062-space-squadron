@@ -22,12 +22,15 @@ static int qcount = 0;
 static Chest chests[MAX_CHESTS];
 static int next_chest_id = 1;
 
-static void trim_str(char *s) {
-    int len = (int)strlen(s);
-    while (len > 0 && isspace((unsigned char)s[len - 1])) s[--len] = '\0';
-    int start = 0;
-    while (s[start] && isspace((unsigned char)s[start])) start++;
-    if (start > 0) memmove(s, s + start, len - start + 1);
+/* Bo khoang trang dau/cuoi, gop nhieu khoang trang lien tiep thanh mot */
+static void squeeze_spaces(char *s) {
+    char *w = s;
+    for (const char *r = s; *r; r++) {
+        if (!isspace((unsigned char)*r)) *w++ = *r;
+        else if (w > s && w[-1] != ' ') *w++ = ' ';
+    }
+    if (w > s && w[-1] == ' ') w--;
+    *w = '\0';
 }
 
 static int eq_nocase(const char *a, const char *b) {
@@ -53,7 +56,7 @@ void chest_init(void) {
 
     char line[512];
     while (fgets(line, sizeof(line), f) && qcount < MAX_QUESTIONS) {
-        trim_str(line);
+        squeeze_spaces(line);
         if (line[0] == '\0') continue;
 
         Question q;
@@ -62,13 +65,13 @@ void chest_init(void) {
             q.is_mcq = 1;
             if (sscanf(line + 4, "%255[^|]|%63[^|]|%63[^|]|%63[^|]|%63[^|]|%63[^\n]",
                        q.question, q.opt_a, q.opt_b, q.opt_c, q.opt_d, q.answer) == 6) {
-                trim_str(q.answer);
+                squeeze_spaces(q.answer);
                 qbank[qcount++] = q;
             }
         } else if (strncmp(line, "SHORT|", 6) == 0) {
             q.is_mcq = 0;
             if (sscanf(line + 6, "%255[^|]|%63[^\n]", q.question, q.answer) == 2) {
-                trim_str(q.answer);
+                squeeze_spaces(q.answer);
                 qbank[qcount++] = q;
             }
         }
@@ -143,9 +146,9 @@ int chest_answer(Chest *c, const char *ans) {
     if (!c) return CHEST_ERR_NONE;
     if (c->opened) return CHEST_ERR_TAKEN;
 
-    char clean[64];
+    char clean[BUF_SIZE];
     snprintf(clean, sizeof(clean), "%s", ans);
-    trim_str(clean);
+    squeeze_spaces(clean);
 
     if (!eq_nocase(clean, c->answer)) return CHEST_ERR_WRONG;
     c->opened = 1;

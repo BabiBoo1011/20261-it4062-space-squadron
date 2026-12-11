@@ -4,7 +4,8 @@
 
 - Giao thức tầng ứng dụng dạng **văn bản**, chạy trên **TCP**, cổng mặc định `9999`.
 - Mỗi thông điệp nằm trên **một dòng**, kết thúc bằng `\n` (server chấp nhận cả `\r\n`).
-- Độ dài tối đa một dòng: `BUF_SIZE` = 4096 byte (định nghĩa trong `common/protocol.h`).
+- Độ dài tối đa một dòng: `BUF_SIZE` = 4096 byte (định nghĩa trong `common/protocol.h`). Dòng dài hơn nhận `ERR 400`; dài quá 8191 byte thì bị ngắt kết nối.
+- Server phục vụ tối đa `MAX_CLIENTS` = 64 kết nối; kết nối thừa nhận `ERR 500 server is full` rồi bị đóng.
 - Mã hóa: UTF-8. Tên lệnh, tham số định danh (username, tên đội, tên vật phẩm…) chỉ dùng ASCII.
 
 ## 2. Định dạng thông điệp
@@ -17,6 +18,7 @@
 
 - Các trường cách nhau **đúng 1 dấu cách**.
 - Tên lệnh viết **HOA**.
+- Dòng trống, thiếu hoặc thừa tham số → `ERR 400`.
 - **Tham số cuối** của một số lệnh (đánh dấu `<...>*` trong bảng) được phép chứa dấu cách: là toàn bộ phần còn lại của dòng.
 
 ### 2.2. Server → Client
@@ -75,7 +77,7 @@ Gọi lệnh sai trạng thái → `ERR 401` (chưa đăng nhập), `ERR 403` (k
 | `LOGOUT` | `OK LOGOUT` | 401, 412 (đang trong trận) |
 | `WHOAMI` | `OK WHOAMI user=<user> state=<trang_thai> team=<doi\|->` | 401 |
 
-- Một tài khoản chỉ được đăng nhập ở **một** kết nối tại một thời điểm (`ERR 410`).
+- Một tài khoản chỉ được đăng nhập ở **một** kết nối tại một thời điểm (`ERR 410`, chỉ báo khi mật khẩu đúng).
 - Client mất kết nối được coi như `LOGOUT`. Nếu đang trong trận thì tàu và đội được giữ để đăng nhập lại; hết trận mà vẫn offline thì rời đội. Cả trận không còn ai online thì trận bị hủy, không tính thắng thua.
 - Client không đọc phản hồi quá lâu sẽ bị server ngắt kết nối.
 - Tài khoản lưu trong `data/accounts.txt`, mỗi dòng: `<user>:<pass>:<thang>:<thua>` (mật khẩu dạng thô, không chứa `:`).
@@ -101,6 +103,7 @@ Người tạo đội là **đội trưởng**. Mỗi đội tối đa `MAX_TEAM
 
 Lỗi thường gặp: 403 (không phải đội trưởng), 404 (không có đội/người), 409 (tên đội đã tồn tại), 412 (đã có đội / đang trong trận), 421 (đội đã đủ người).
 
+- `TEAM_JOIN` một đội đang trong trận → `ERR 412`. Tạo đội mới thì các yêu cầu / lời mời đang chờ của mình bị hủy.
 - Đội trưởng **đăng xuất / mất kết nối** khi chưa vào trận cũng được coi như rời đội → đội bị giải tán.
 - Yêu cầu tham gia (`TEAM_JOIN`) và lời mời (`TEAM_INVITE`) **hết hạn sau 2 phút**. Khi hết hạn, server gửi
   `EVT JOIN_EXPIRED <team> <user>` / `EVT INVITE_EXPIRED <team> <user>` cho cả hai bên.
@@ -112,9 +115,10 @@ Lỗi thường gặp: 403 (không phải đội trưởng), 404 (không có đ�
 |------|---------|---------------------|-------------------|
 | `CHALLENGE <team>` | Đội trưởng | `OK CHALLENGE <team>` | Đội trưởng đội kia: `EVT CHALLENGE <team_gui>` |
 | `CHALLENGE_ACCEPT <team>` | Đội trưởng | `OK CHALLENGE_ACCEPT <team>` | Cả 2 đội: `EVT CHALLENGE_ACCEPTED <team_A> <team_B>` |
-| `CHALLENGE_DECLINE <team>` | Đội trưởng | `OK CHALLENGE_DECLINE <team>` | Đội gửi: `EVT CHALLENGE_DECLINED <team>` |
+| `CHALLENGE_DECLINE <team>` | Đội trưởng | `OK CHALLENGE_DECLINE <team>` | Cả đội gửi: `EVT CHALLENGE_DECLINED <team>` |
 | `START` | Đội trưởng (đã được chấp nhận thách đấu) | `OK START <match_id>` | Cả 2 đội: `EVT MATCH_START <match_id> <team_A> <team_B>` |
 
+- Thách đấu một đội đang trong trận → `ERR 412`.
 - Khi trận bắt đầu, mọi lời thách đấu khác của hai đội (kể cả đã được chấp nhận) bị hủy.
 - Lời thách đấu **hết hạn sau 2 phút** → cả hai đội trưởng nhận `EVT CHALLENGE_EXPIRED <team_A> <team_B>`.
 - Khi trận bắt đầu, **mọi tàu được reset** về trạng thái ban đầu: HP = 1000, Armor = 0, coin = 0,
@@ -128,14 +132,14 @@ Lỗi thường gặp: 403 (không phải đội trưởng), 404 (không có đ�
 | `SHIPS` | `OK SHIPS <user>:<team>:<hp>:<tong_armor>:<alive\|dead> ...` |
 | `OPEN_CHEST <chest_id> <dap_an>*` | `OK OPEN_CHEST <chest_id> coin=<so_coin_nhan> total=<tong_coin>` |
 
-**Thả rương** (server chủ động, ngẫu nhiên trong trận):
+**Thả rương** (server chủ động): rương đầu tiên sau 3 giây, các rương sau cách nhau ngẫu nhiên 10–20 giây; loại rương và câu hỏi chọn ngẫu nhiên.
 
 ```
 EVT CHEST <chest_id> <BRONZE|SILVER|GOLD> MCQ <cau_hoi>|<A>|<B>|<C>|<D>
 EVT CHEST <chest_id> <BRONZE|SILVER|GOLD> SHORT <cau_hoi>
 ```
 
-- Trắc nghiệm: đáp án là `A`/`B`/`C`/`D`. Trả lời ngắn: so sánh **không phân biệt hoa thường**, bỏ khoảng trắng thừa.
+- Trắc nghiệm: đáp án là `A`/`B`/`C`/`D`. Trả lời ngắn: so sánh **không phân biệt hoa thường**, bỏ khoảng trắng thừa (đầu, cuối và giữa các từ).
 - **Chỉ người trả lời đúng đầu tiên** nhận coin. Server phát cho cả trận: `EVT CHEST_OPENED <chest_id> <user> <coin>`.
 - Trả lời sai: `ERR 433`. Rương đã có người mở: `ERR 434`.
 

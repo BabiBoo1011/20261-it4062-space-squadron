@@ -3,7 +3,7 @@
 
 #include "protocol.h"
 
-#define MAX_CHESTS    32
+#define MAX_CHESTS    128
 #define MAX_QUESTIONS 64
 
 #define CHEST_TIER_BRONZE 1
