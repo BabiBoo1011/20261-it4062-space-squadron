@@ -1,4 +1,5 @@
 #include "auth.h"
+#include "team.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -30,8 +31,9 @@ static int find_account(const char *user) {
 }
 
 int auth_register(const char *user, const char *pass) {
-    if (!user || !pass || strlen(user) < 2 || strlen(pass) < 3) return AUTH_ERR_INVALID;
-    if (strchr(user, ':') || strchr(pass, ':')) return AUTH_ERR_INVALID;
+    /* Dac ta 2.3: username cung quy tac voi ten doi; mat khau 4-32 ky tu (':' la dau tach trong file) */
+    size_t plen = strlen(pass);
+    if (!team_valid_name(user) || plen < 4 || plen > 32 || strchr(pass, ':')) return AUTH_ERR_INVALID;
     if (find_account(user) >= 0) return AUTH_ERR_EXISTS;
     if (account_count >= MAX_ACCOUNTS) return AUTH_ERR_FULL;
 

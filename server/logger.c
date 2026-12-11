@@ -1,6 +1,7 @@
 #include "logger.h"
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include <time.h>
 
 #define LOG_FILE "logs/server.log"
@@ -18,7 +19,7 @@ void log_event(const char *tag, const char *msg) {
     fclose(f);
 }
 
-void log_request(const char *addr, const char *user, const char *line) {
+void log_request(const char *addr, const char *user, const char *line, const char *reply) {
     FILE *f = fopen(LOG_FILE, "a");
     if (!f) return;
 
@@ -30,13 +31,13 @@ void log_request(const char *addr, const char *user, const char *line) {
     char safe[256];
     char cmd[32], u[64];
     if (sscanf(line, "%31s %63s", cmd, u) == 2 &&
-        (strcmp(cmd, "LOGIN") == 0 || strcmp(cmd, "REGISTER") == 0)) {
+        (strcasecmp(cmd, "LOGIN") == 0 || strcasecmp(cmd, "REGISTER") == 0)) {
         snprintf(safe, sizeof(safe), "%s %s ******", cmd, u);
     } else {
         snprintf(safe, sizeof(safe), "%.255s", line);
     }
 
-    fprintf(f, "[%s] [%s] [%s] %s\n", ts, addr && addr[0] ? addr : "-",
-            user && user[0] ? user : "-", safe);
+    fprintf(f, "[%s] [%s] [%s] %s -> %s\n", ts, addr && addr[0] ? addr : "-",
+            user && user[0] ? user : "-", safe, reply);
     fclose(f);
 }

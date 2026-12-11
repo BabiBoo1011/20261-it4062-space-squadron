@@ -88,6 +88,45 @@ static int leave_current_team(const char *user) {
     return 1;
 }
 
+/* Dong tran: don ruong, giai phong slot; ai dang offline thi roi doi (nhu khi dang xuat) */
+static void close_match(Match *m) {
+    Match done = *m;
+    chest_clear_match(m->id);
+    match_end(m);
+    for (int k = 0; k < done.ship_count; k++) {
+        if (is_user_online(done.ships[k].user)) continue;
+        leave_current_team(done.ships[k].user);
+        req_clear_user(done.ships[k].user);
+    }
+}
+
+/* Mat ket noi = dang xuat. Dang trong tran thi giu doi va tau de dang nhap lai,
+   tru khi ca tran khong con ai online (huy tran, khong tinh thang thua). */
+static void drop_client(ClientSlot *cli) {
+    char user[sizeof(cli->username)];
+    memcpy(user, cli->username, sizeof(user));
+    int was_logged_in = cli->logged_in;
+
+    close(cli->fd);
+    cli->fd = -1;
+    cli->logged_in = 0;
+    cli->username[0] = '\0';
+    log_event("CONN", "Client disconnected");
+    if (!was_logged_in) return;
+
+    Match *m = match_find_by_user(user);
+    if (!m) {
+        leave_current_team(user);
+        req_clear_user(user);
+        return;
+    }
+    for (int k = 0; k < m->ship_count; k++) {
+        if (is_user_online(m->ships[k].user)) return;
+    }
+    log_event("MATCH", "match cancelled: all players disconnected");
+    close_match(m);
+}
+
 /* TEAM_CREATE <team> */
 static void cmd_team_create(ClientSlot *cli, int n, const char *team_name) {
     if (n < 2) {
@@ -629,7 +668,8 @@ static void cmd_start(ClientSlot *cli) {
         send_line(cli->fd, "ERR 500 server is full");
         return;
     }
-    challenge_remove(c);
+    challenge_clear_team(a->name); /* huy moi loi thach dau khac cua 2 doi, ke ca da chap nhan */
+    challenge_clear_team(b->name);
     req_clear_team(a->name); /* huy cac yeu cau / loi moi vao doi dang cho */
     req_clear_team(b->name);
 
@@ -998,8 +1038,7 @@ static void cmd_attack(ClientSlot *cli, int n, const char *target_user, const ch
             snprintf(evt, sizeof(evt), "EVT MATCH_END %d winner=%s", m->id, winner);
             notify_match(m, evt);
             log_event("MATCH", evt);
-            chest_clear_match(m->id);
-            match_end(m);
+            close_match(m);
         }
     }
 }
@@ -1021,10 +1060,12 @@ static int is_blocked_in_match(const char *cmd) {
 
 static void handle_line(ClientSlot *cli, const char *line) {
     int fd = cli->fd;
-    char cmd[32], arg1[64], arg2[64];
-    int n = sscanf(line, "%31s %63s %63s", cmd, arg1, arg2);
+    char cmd[32], arg1[64], arg2[64], extra[2];
+    int n = sscanf(line, "%31s %63s %63s %1s", cmd, arg1, arg2, extra); /* extra: bat tham so thua */
     if (n <= 0) return;
-    log_request(cli->addr, cli->logged_in ? cli->username : "-", line);
+    char who[sizeof(cli->username)]; /* user luc gui yeu cau (LOGIN/LOGOUT se doi) */
+    snprintf(who, sizeof(who), "%s", cli->logged_in ? cli->username : "-");
+    last_reply[0] = '\0';
 
     if (strcmp(cmd, CMD_PING) == 0) {
         send_line(fd, "OK PONG");
@@ -1137,10 +1178,9 @@ static void handle_line(ClientSlot *cli, const char *line) {
     } else if (strcmp(cmd, CMD_ATTACK) == 0) {
         cmd_attack(cli, n, arg1, arg2);
     } else {
-        char resp[BUF_SIZE];
-        snprintf(resp, sizeof(resp), "ERR unknown command: %s", line);
-        send_line(fd, resp);
+        send_line(fd, "ERR 400 unknown command");
     }
+    log_request(cli->addr, who, line, last_reply);
 }
 
 int main(int argc, char *argv[]) {
@@ -1211,6 +1251,10 @@ int main(int argc, char *argv[]) {
             socklen_t clen = sizeof(caddr);
             int cfd = accept(listen_fd, (struct sockaddr *)&caddr, &clen);
             if (cfd >= 0) {
+                /* Client khong doc phan hoi chi chan server toi da vai giay roi bi ngat.
+                   ponytail: neu co nhieu client cham thi doi sang hang doi gui + writefds */
+                struct timeval snd_to = {1, 0};
+                setsockopt(cfd, SOL_SOCKET, SO_SNDTIMEO, &snd_to, sizeof(snd_to));
                 int added = 0;
                 for (int i = 0; i < MAX_CLIENTS; i++) {
                     if (clients[i].fd < 0) {
@@ -1235,29 +1279,8 @@ int main(int argc, char *argv[]) {
 
             char tmp[BUF_SIZE];
             ssize_t n = recv(cfd, tmp, sizeof(tmp), 0);
-            if (n <= 0) {
-                /* Dang trong tran thi giu nguyen doi va tau (co the dang nhap lai) */
-                if (clients[i].logged_in && !match_find_by_user(clients[i].username)) {
-                    leave_current_team(clients[i].username);
-                    req_clear_user(clients[i].username);
-                }
-                close(cfd);
-                clients[i].fd = -1;
-                clients[i].logged_in = 0;
-                clients[i].username[0] = '\0';
-                log_event("CONN", "Client disconnected");
-                continue;
-            }
-
-            if (lb_append(&clients[i].lb, tmp, (int)n) < 0) {
-                /* Dang trong tran thi giu nguyen doi va tau (co the dang nhap lai) */
-                if (clients[i].logged_in && !match_find_by_user(clients[i].username)) {
-                    leave_current_team(clients[i].username);
-                    req_clear_user(clients[i].username);
-                }
-                close(cfd);
-                clients[i].fd = -1;
-                clients[i].logged_in = 0;
+            if (n <= 0 || lb_append(&clients[i].lb, tmp, (int)n) < 0) {
+                drop_client(&clients[i]);
                 continue;
             }
 

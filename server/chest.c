@@ -46,7 +46,10 @@ void chest_init(void) {
     srand((unsigned int)time(NULL));
 
     FILE *f = fopen(QUESTIONS_FILE, "r");
-    if (!f) return;
+    if (!f) {
+        fprintf(stderr, "Canh bao: khong mo duoc %s (hay chay server tu thu muc goc)\n", QUESTIONS_FILE);
+        return;
+    }
 
     char line[512];
     while (fgets(line, sizeof(line), f) && qcount < MAX_QUESTIONS) {
@@ -91,13 +94,15 @@ Chest *chest_spawn(int match_id) {
         }
     }
     if (slot < 0) {
-        for (int i = 0; i < MAX_CHESTS; i++) {
-            if (chests[i].opened && (slot < 0 || chests[i].id < chests[slot].id)) {
+        /* Day: thay ruong da mo cu nhat, neu khong co thi ruong cu nhat */
+        slot = 0;
+        for (int i = 1; i < MAX_CHESTS; i++) {
+            if (chests[i].opened > chests[slot].opened ||
+                (chests[i].opened == chests[slot].opened && chests[i].id < chests[slot].id)) {
                 slot = i;
             }
         }
     }
-    if (slot < 0) return NULL;
     Chest *c = &chests[slot];
     memset(c, 0, sizeof(Chest));
     c->used = 1;

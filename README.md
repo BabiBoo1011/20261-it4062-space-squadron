@@ -152,9 +152,12 @@ Rương xuất hiện ngẫu nhiên. Người chơi trả lời câu hỏi (tr�
 
 ## 🚀 Hướng dẫn build & chạy
 
+Môi trường Linux (hoặc WSL). Chạy server từ thư mục gốc của project vì server đọc `data/` và ghi `logs/`.
+
 ```bash
 make                        # Biên dịch server_bin và client_bin
 ./server_bin 9999           # Chạy server (mặc định cổng 9999)
 ./client_bin 127.0.0.1 9999 # Chạy client (gõ HELP để xem lệnh)
 python3 tests/test_all.py   # Chạy bộ kiểm thử tự động
+python3 tests/test_bugs.py  # Kiểm thử hồi quy các lỗi đã sửa
 ```

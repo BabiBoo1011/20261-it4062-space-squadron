@@ -76,8 +76,9 @@ Gọi lệnh sai trạng thái → `ERR 401` (chưa đăng nhập), `ERR 403` (k
 | `WHOAMI` | `OK WHOAMI user=<user> state=<trang_thai> team=<doi\|->` | 401 |
 
 - Một tài khoản chỉ được đăng nhập ở **một** kết nối tại một thời điểm (`ERR 410`).
-- Client mất kết nối được coi như `LOGOUT`.
-- Tài khoản lưu trong `data/accounts.txt`, mỗi dòng: `<user> <pass>` (mật khẩu dạng thô).
+- Client mất kết nối được coi như `LOGOUT`. Nếu đang trong trận thì tàu và đội được giữ để đăng nhập lại; hết trận mà vẫn offline thì rời đội. Cả trận không còn ai online thì trận bị hủy, không tính thắng thua.
+- Client không đọc phản hồi quá lâu sẽ bị server ngắt kết nối.
+- Tài khoản lưu trong `data/accounts.txt`, mỗi dòng: `<user>:<pass>:<thang>:<thua>` (mật khẩu dạng thô, không chứa `:`).
 
 ### 4.3. Đội chơi
 
@@ -114,6 +115,7 @@ Lỗi thường gặp: 403 (không phải đội trưởng), 404 (không có đ�
 | `CHALLENGE_DECLINE <team>` | Đội trưởng | `OK CHALLENGE_DECLINE <team>` | Đội gửi: `EVT CHALLENGE_DECLINED <team>` |
 | `START` | Đội trưởng (đã được chấp nhận thách đấu) | `OK START <match_id>` | Cả 2 đội: `EVT MATCH_START <match_id> <team_A> <team_B>` |
 
+- Khi trận bắt đầu, mọi lời thách đấu khác của hai đội (kể cả đã được chấp nhận) bị hủy.
 - Lời thách đấu **hết hạn sau 2 phút** → cả hai đội trưởng nhận `EVT CHALLENGE_EXPIRED <team_A> <team_B>`.
 - Khi trận bắt đầu, **mọi tàu được reset** về trạng thái ban đầu: HP = 1000, Armor = 0, coin = 0,
   1 pháo 30mm với 50 viên, không có laze / tên lửa / giáp. Coin và trang bị **không** được giữ lại sau trận.

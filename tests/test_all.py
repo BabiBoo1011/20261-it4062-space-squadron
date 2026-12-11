@@ -2,8 +2,10 @@
 """Bo kiem thu tu dong toan bo luong game Space Squadron."""
 
 import os
+import shutil
 import socket
 import subprocess
+import tempfile
 import time
 
 PORT = 19995
@@ -41,11 +43,14 @@ def send_cmd(s, cmd):
     return buf.strip()
 
 def main():
-    for path in ("logs/server.log", "data/accounts.txt"):
-        if os.path.exists(path):
-            os.remove(path)
+    # Chay trong thu muc tam de khong dung toi data/accounts.txt va logs that
+    server_bin = os.path.abspath("server_bin")
+    tmp = tempfile.TemporaryDirectory()
+    shutil.copytree("data", os.path.join(tmp.name, "data"), ignore=shutil.ignore_patterns("accounts.txt"))
+    os.mkdir(os.path.join(tmp.name, "logs"))
+    os.chdir(tmp.name)
 
-    srv = subprocess.Popen(["./server_bin", str(PORT)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    srv = subprocess.Popen([server_bin, str(PORT)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     time.sleep(0.3)
     q_ans = load_answers()
 
@@ -62,17 +67,17 @@ def main():
 
         # 2. Auth, RBAC & Duplicate login
         assert "ERR" in send_cmd(s0, "WHOAMI")
-        assert "OK" in send_cmd(s0, "REGISTER p1 pass123")
-        assert "OK" in send_cmd(s0, "LOGIN p1 pass123")
+        assert "OK" in send_cmd(s0, "REGISTER pl1 pass123")
+        assert "OK" in send_cmd(s0, "LOGIN pl1 pass123")
         assert "state=LOBBY" in send_cmd(s0, "WHOAMI")
         s_dup = connect()
-        assert "ERR" in send_cmd(s_dup, "LOGIN p1 pass123")
+        assert "ERR" in send_cmd(s_dup, "LOGIN pl1 pass123")
         s_dup.close()
         print("[PASS] 2. Auth, RBAC & session check")
 
         # 3. Team lifecycle
         s1, s2, s3 = connect(), connect(), connect()
-        for idx, (sock, u) in enumerate([(s1, "p2"), (s2, "p3"), (s3, "p4")]):
+        for idx, (sock, u) in enumerate([(s1, "pl2"), (s2, "pl3"), (s3, "pl4")]):
             assert "OK" in send_cmd(sock, f"REGISTER {u} pass123")
             assert "OK" in send_cmd(sock, f"LOGIN {u} pass123")
 
@@ -80,13 +85,13 @@ def main():
         assert "Alpha:1/3" in send_cmd(s1, "TEAM_LIST")
         assert "OK TEAM_JOIN Alpha" in send_cmd(s1, "TEAM_JOIN Alpha")
         s0.recv(4096)
-        assert "OK TEAM_APPROVE p2" in send_cmd(s0, "TEAM_APPROVE p2")
+        assert "OK TEAM_APPROVE pl2" in send_cmd(s0, "TEAM_APPROVE pl2")
         s1.recv(4096)
-        assert "OK TEAM_INVITE p3" in send_cmd(s0, "TEAM_INVITE p3")
+        assert "OK TEAM_INVITE pl3" in send_cmd(s0, "TEAM_INVITE pl3")
         s2.recv(4096)
         assert "OK INVITE_ACCEPT Alpha" in send_cmd(s2, "INVITE_ACCEPT Alpha")
         s0.recv(4096); s1.recv(4096)
-        assert "OK TEAM_KICK p3" in send_cmd(s0, "TEAM_KICK p3")
+        assert "OK TEAM_KICK pl3" in send_cmd(s0, "TEAM_KICK pl3")
         s2.recv(4096); s1.recv(4096)
         assert "OK TEAM_LEAVE" in send_cmd(s1, "TEAM_LEAVE")
         s0.recv(4096)
@@ -101,7 +106,7 @@ def main():
         assert "OK START" in send_cmd(s0, "START")
         s1.recv(4096)
         assert "hp=1000" in send_cmd(s0, "STATUS")
-        assert "p1:Alpha:1000:0:alive" in send_cmd(s0, "SHIPS")
+        assert "pl1:Alpha:1000:0:alive" in send_cmd(s0, "SHIPS")
         print("[PASS] 4. Challenge & match start")
 
         # 5. Chest, Shop, Attack, Match End
@@ -121,24 +126,24 @@ def main():
         print("[PASS] 5. Chest drop/open & shop")
 
         for _ in range(100):
-            s0.sendall(b"ATTACK p2 CANNON\n")
+            s0.sendall(b"ATTACK pl2 CANNON\n")
             time.sleep(0.005)
         tail = ""
         while "EVT MATCH_END" not in tail:
             tail += s0.recv(65536).decode()
-        assert "EVT SHIP_DESTROYED p2" in tail
+        assert "EVT SHIP_DESTROYED pl2" in tail
         assert "EVT MATCH_END 1 winner=Alpha" in tail
         print("[PASS] 6. Attack, damage & match result")
 
         # 6. Log & win/loss persistence
         with open("logs/server.log", "r", encoding="utf-8") as lf:
             log_txt = lf.read()
-        assert "LOGIN p1 ******" in log_txt
+        assert "LOGIN pl1 ******" in log_txt
         assert "pass123" not in log_txt
         with open("data/accounts.txt", "r", encoding="utf-8") as af:
             acc_txt = af.read()
-        assert "p1:pass123:1:0" in acc_txt
-        assert "p2:pass123:0:1" in acc_txt
+        assert "pl1:pass123:1:0" in acc_txt
+        assert "pl2:pass123:0:1" in acc_txt
         print("[PASS] 7. Activity log (masked password) & win/loss persistence")
 
         for sock in (s0, s1, s2, s3):

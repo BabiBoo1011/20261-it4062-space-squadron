@@ -41,7 +41,12 @@ int lb_pop_line(LineBuffer *lb, char *out, int max_len) {
     return 1;
 }
 
+char last_reply[128];
+
 int send_line(int sockfd, const char *msg) {
+    /* Dong khong phai EVT la phan hoi cho yeu cau dang xu ly (server ghi vao log) */
+    if (strncmp(msg, "EVT ", 4) != 0) snprintf(last_reply, sizeof(last_reply), "%.127s", msg);
+
     char out[BUF_SIZE + 2];
     int n = snprintf(out, sizeof(out), "%s\n", msg);
     if (n < 0 || n >= (int)sizeof(out)) return -1;
@@ -49,7 +54,10 @@ int send_line(int sockfd, const char *msg) {
     int sent = 0;
     while (sent < n) {
         ssize_t w = send(sockfd, out + sent, n - sent, 0);
-        if (w <= 0) return -1;
+        if (w <= 0) {
+            shutdown(sockfd, SHUT_RDWR); /* dong gui do dang: ngat de vong lap chinh don ket noi */
+            return -1;
+        }
         sent += (int)w;
     }
     return 0;

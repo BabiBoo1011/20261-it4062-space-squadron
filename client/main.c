@@ -18,7 +18,7 @@ static void print_help(void) {
            "  TEAM_INVITE <u> | INVITE_ACCEPT <t> | INVITE_DECLINE <t>\n"
            "  CHALLENGE <t> | CHALLENGE_ACCEPT <t> | CHALLENGE_DECLINE <t> | START\n"
            "  STATUS | SHIPS | OPEN_CHEST <id> <dap_an> | REPAIR <hp>\n"
-           "  BUY <AMMO_30MM|LASER|LASER_POWER|MISSILE|ARMOR_BASIC|ARMOR_ENHANCED> [qty]\n"
+           "  BUY <AMMO_30MM|LASER|LASER_POWER|MISSILE|ARMOR_BASIC|ARMOR_ENHANCED> [so_luong|vi_tri_giap]\n"
            "  ATTACK <user> <CANNON|LASER|MISSILE> | HELP | QUIT\n");
 }
 
@@ -50,35 +50,41 @@ int main(int argc, char *argv[]) {
 
     printf("Da ket noi toi %s:%d (go HELP de xem lenh, QUIT de thoat)\n", ip, port);
 
-    LineBuffer lb;
+    LineBuffer lb, in;
     lb_init(&lb);
+    lb_init(&in);
+    int quitting = 0; /* da QUIT / het stdin: nhan not phan hoi roi thoat */
 
     while (1) {
         fd_set fds;
         FD_ZERO(&fds);
-        FD_SET(STDIN_FILENO, &fds);
+        if (!quitting) FD_SET(STDIN_FILENO, &fds);
         FD_SET(sockfd, &fds);
         int max_fd = (sockfd > STDIN_FILENO) ? sockfd : STDIN_FILENO;
 
         if (select(max_fd + 1, &fds, NULL, NULL, NULL) < 0) break;
 
         if (FD_ISSET(STDIN_FILENO, &fds)) {
+            /* read() chu khong fgets(): fgets giu cac dong thua trong buffer stdio, select() khong thay */
             char input[BUF_SIZE];
-            if (!fgets(input, sizeof(input), stdin)) break;
-            input[strcspn(input, "\r\n")] = '\0';
-            if (strcmp(input, "QUIT") == 0) break;
-            if (strcmp(input, "HELP") == 0) {
-                print_help();
-                continue;
+            ssize_t n = read(STDIN_FILENO, input, sizeof(input));
+            int eof = (n <= 0);
+            if (eof) { input[0] = '\n'; n = 1; } /* day not dong cuoi thieu '\n' */
+            if (lb_append(&in, input, (int)n) < 0) break;
+            while (!quitting && lb_pop_line(&in, input, sizeof(input)) == 1) {
+                if (strcmp(input, "QUIT") == 0) quitting = 1;
+                else if (strcmp(input, "HELP") == 0) print_help();
+                else if (input[0] && send_line(sockfd, input) < 0) quitting = 1;
             }
-            if (strlen(input) > 0 && send_line(sockfd, input) < 0) break;
+            if (eof) quitting = 1;
+            if (quitting) shutdown(sockfd, SHUT_WR);
         }
 
         if (FD_ISSET(sockfd, &fds)) {
             char tmp[BUF_SIZE];
             ssize_t n = recv(sockfd, tmp, sizeof(tmp), 0);
             if (n <= 0) {
-                printf("Mat ket noi server.\n");
+                if (!quitting) printf("Mat ket noi server.\n");
                 break;
             }
             if (lb_append(&lb, tmp, (int)n) < 0) break;
