@@ -11,5 +11,11 @@ server_bin: server/main.c server/logger.c server/auth.c server/team.c server/mat
 client_bin: client/main.c common/framing.c $(HDRS)
 	$(CC) $(CFLAGS) client/main.c common/framing.c -o client_bin
 
+test: all
+	python3 tests/test_all.py
+	python3 tests/test_bugs.py
+	python3 tests/test_spec.py
+	python3 tests/test_fuzz.py
+
 clean:
 	rm -f *.o server/*.o client/*.o common/*.o server_bin client_bin

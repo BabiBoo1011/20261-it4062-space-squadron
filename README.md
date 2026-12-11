@@ -120,7 +120,7 @@ Rương xuất hiện ngẫu nhiên. Người chơi trả lời câu hỏi (tr�
 - **Ngôn ngữ:** C (chuẩn C99/C11)
 - **Thư viện mạng:** POSIX Socket API (`socket`, `bind`, `listen`, `accept`, `send`, `recv`)
 - **Giao thức:** TCP, tự định nghĩa giao thức tầng ứng dụng, có cơ chế đóng gói/tách thông điệp (xử lý truyền dòng)
-- **Xử lý đồng thời ở server:** `select()`/`poll()` hoặc đa luồng `pthread` – *sẽ chốt sau*
+- **Xử lý đồng thời ở server:** `select()`, một luồng
 - **Lưu trữ:** file văn bản cho tài khoản, bộ câu hỏi và log
 - **Môi trường:** Linux, biên dịch bằng `gcc` + `Makefile`
 
@@ -158,6 +158,12 @@ Môi trường Linux (hoặc WSL). Chạy server từ thư mục gốc của pro
 make                        # Biên dịch server_bin và client_bin
 ./server_bin 9999           # Chạy server (mặc định cổng 9999)
 ./client_bin 127.0.0.1 9999 # Chạy client (gõ HELP để xem lệnh)
-python3 tests/test_all.py   # Chạy bộ kiểm thử tự động
-python3 tests/test_bugs.py  # Kiểm thử hồi quy các lỗi đã sửa
+make test                   # Chạy toàn bộ kiểm thử dưới đây
 ```
+
+| File | Nội dung |
+|------|----------|
+| `tests/test_all.py` | Một lượt chơi đầy đủ |
+| `tests/test_bugs.py` | Hồi quy các lỗi đã sửa |
+| `tests/test_spec.py` | Từng lệnh, mã lỗi, sự kiện theo `docs/protocol.md` (bản build có ASan/UBSan) |
+| `tests/test_fuzz.py` | Nhiều bot chơi ngẫu nhiên, kiểm tra luật chơi sau mỗi bước (`[so_seed] [so_buoc]`) |

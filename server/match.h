@@ -30,7 +30,7 @@ typedef struct {
     Ship ships[MAX_SHIPS];
     int ship_count;
     time_t started_at;
-    time_t last_chest_at;
+    time_t next_chest_at;
 } Match;
 
 void match_init(void);

@@ -4,4 +4,6 @@ server_bin
 client_bin
 logs/*.log
 data/accounts.txt
+data/accounts.txt.tmp
 .vscode/
+__pycache__/

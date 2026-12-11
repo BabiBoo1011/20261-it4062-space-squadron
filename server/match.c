@@ -41,7 +41,7 @@ Match *match_create(const Team *a, const Team *b) {
             add_team_ships(m, a);
             add_team_ships(m, b);
             m->started_at = time(NULL);
-            m->last_chest_at = m->started_at - CHEST_SPAWN_SEC + 3;
+            m->next_chest_at = m->started_at + CHEST_FIRST_SEC;
             return m;
         }
     }
