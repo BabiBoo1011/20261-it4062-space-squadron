@@ -3,7 +3,7 @@
 
 #define MAX_ACCOUNTS 256
 
-/* Ma ket qua cua auth_register / auth_login */
+/* Ma ket qua cua auth_register / auth_login / auth_change_password */
 #define AUTH_OK            0
 #define AUTH_ERR_INVALID  -1 /* ERR 400: ten/mat khau khong hop le */
 #define AUTH_ERR_EXISTS   -2 /* ERR 409: ten tai khoan da ton tai */
@@ -23,5 +23,6 @@ int auth_register(const char *user, const char *pass);
 int auth_verify(const char *user, const char *pass);
 int auth_login(const char *user, const char *pass);
 void auth_record_result(const char *user, int won);
+int auth_change_password(const char *user, const char *old_pass, const char *new_pass);
 
 #endif

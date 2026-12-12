@@ -76,11 +76,13 @@ Gọi lệnh sai trạng thái → `ERR 401` (chưa đăng nhập), `ERR 403` (k
 | `LOGIN <user> <pass>` | `OK LOGIN <user>` | 400, 404, 410, 420 |
 | `LOGOUT` | `OK LOGOUT` | 401, 412 (đang trong trận) |
 | `WHOAMI` | `OK WHOAMI user=<user> state=<trang_thai> team=<doi\|->` | 401 |
+| `PASSWD <old_pass> <new_pass>` | `OK PASSWD` | 400 (mật khẩu mới không hợp lệ), 401, 420 (sai mật khẩu cũ) |
 
 - Một tài khoản chỉ được đăng nhập ở **một** kết nối tại một thời điểm (`ERR 410`, chỉ báo khi mật khẩu đúng).
 - Client mất kết nối được coi như `LOGOUT`. Nếu đang trong trận thì tàu và đội được giữ để đăng nhập lại; hết trận mà vẫn offline thì rời đội. Cả trận không còn ai online thì trận bị hủy, không tính thắng thua.
 - Client không đọc phản hồi quá lâu sẽ bị server ngắt kết nối.
 - Tài khoản lưu trong `data/accounts.txt`, mỗi dòng: `<user>:<pass>:<thang>:<thua>` (mật khẩu dạng thô, không chứa `:`).
+- `PASSWD` đổi mật khẩu của tài khoản đang đăng nhập; mật khẩu mới theo cùng quy tắc với `REGISTER` (mục 2.3) và được lưu ngay vào file. Log ghi `PASSWD ******`.
 
 ### 4.3. Đội chơi
 

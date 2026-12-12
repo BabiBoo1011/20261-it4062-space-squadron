@@ -30,10 +30,27 @@ static int find_account(const char *user) {
     return -1;
 }
 
-int auth_register(const char *user, const char *pass) {
-    /* Dac ta 2.3: username cung quy tac voi ten doi; mat khau 4-32 ky tu (':' la dau tach trong file) */
+/* Dac ta 2.3: mat khau 4-32 ky tu, khong chua ':' (dau tach trong file) */
+static int valid_password(const char *pass) {
     size_t plen = strlen(pass);
-    if (!team_valid_name(user) || plen < 4 || plen > 32 || strchr(pass, ':')) return AUTH_ERR_INVALID;
+    return plen >= 4 && plen <= 32 && !strchr(pass, ':');
+}
+
+/* Ghi lai toan bo tai khoan: ghi file tam roi doi ten,
+   server chet giua chung khong lam mat tai khoan */
+static void save_accounts(void) {
+    FILE *f = fopen(ACCOUNTS_FILE ".tmp", "w");
+    if (!f) return;
+    for (int i = 0; i < account_count; i++) {
+        fprintf(f, "%s:%s:%d:%d\n", accounts[i].username,
+                accounts[i].password, accounts[i].wins, accounts[i].losses);
+    }
+    if (fclose(f) == 0) rename(ACCOUNTS_FILE ".tmp", ACCOUNTS_FILE);
+}
+
+int auth_register(const char *user, const char *pass) {
+    /* Dac ta 2.3: username cung quy tac voi ten doi */
+    if (!team_valid_name(user) || !valid_password(pass)) return AUTH_ERR_INVALID;
     if (find_account(user) >= 0) return AUTH_ERR_EXISTS;
     if (account_count >= MAX_ACCOUNTS) return AUTH_ERR_FULL;
 
@@ -71,13 +88,17 @@ void auth_record_result(const char *user, int won) {
     if (idx < 0) return;
     if (won) accounts[idx].wins++;
     else accounts[idx].losses++;
+    save_accounts();
+}
 
-    /* Ghi file tam roi doi ten: server chet giua chung khong lam mat tai khoan */
-    FILE *f = fopen(ACCOUNTS_FILE ".tmp", "w");
-    if (!f) return;
-    for (int i = 0; i < account_count; i++) {
-        fprintf(f, "%s:%s:%d:%d\n", accounts[i].username,
-                accounts[i].password, accounts[i].wins, accounts[i].losses);
-    }
-    if (fclose(f) == 0) rename(ACCOUNTS_FILE ".tmp", ACCOUNTS_FILE);
+/* Doi mat khau: phai dung mat khau cu, mat khau moi theo quy tac dang ky */
+int auth_change_password(const char *user, const char *old_pass, const char *new_pass) {
+    int idx = find_account(user);
+    if (idx < 0) return AUTH_ERR_NO_USER;
+    if (strcmp(accounts[idx].password, old_pass) != 0) return AUTH_ERR_WRONG_PW;
+    if (!valid_password(new_pass)) return AUTH_ERR_INVALID;
+
+    snprintf(accounts[idx].password, sizeof(accounts[idx].password), "%s", new_pass);
+    save_accounts();
+    return AUTH_OK;
 }

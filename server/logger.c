@@ -31,7 +31,10 @@ void log_request(const char *addr, const char *user, const char *line, const cha
     char safe[256];
     char cmd[32], u[64], rest[2];
     int n = sscanf(line, "%31s %63s %1s", cmd, u, rest);
-    if (n >= 2 && (strcasecmp(cmd, "LOGIN") == 0 || strcasecmp(cmd, "REGISTER") == 0)) {
+    if (n >= 2 && strcasecmp(cmd, "PASSWD") == 0) {
+        /* ca 2 tham so deu la mat khau */
+        snprintf(safe, sizeof(safe), "%s ******", cmd);
+    } else if (n >= 2 && (strcasecmp(cmd, "LOGIN") == 0 || strcasecmp(cmd, "REGISTER") == 0)) {
         /* chi co 1 tham so thi do co the la mat khau: che luon */
         snprintf(safe, sizeof(safe), "%s %s%s******", cmd, n == 3 ? u : "", n == 3 ? " " : "");
     } else {

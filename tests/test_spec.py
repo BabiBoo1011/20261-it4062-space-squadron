@@ -364,6 +364,31 @@ def test_accounts_survive_restart(srv):
     c.ok("LOGIN abc pass123")
 
 
+def test_change_password(srv):
+    a = srv.client()
+    a.err(401, "PASSWD pass123 newpass1")
+    a.ok("REGISTER abc pass123")
+    a.ok("LOGIN abc pass123")
+    a.err(400, "PASSWD pass123")
+    a.err(400, "PASSWD pass123 a b")
+    a.err(420, "PASSWD wrongpw newpass1")
+    for bad in ("abc", "p" * 33, "new:pass"):
+        a.err(400, "PASSWD pass123 " + bad)
+    a.ok("PASSWD pass123 newpass1", "OK PASSWD")
+    a.ok("LOGOUT")
+    a.err(420, "LOGIN abc pass123")
+    a.ok("LOGIN abc newpass1", "OK LOGIN abc")
+    a.close()
+    srv.stop()
+    srv.start()
+    b = srv.client()
+    b.err(420, "LOGIN abc pass123")
+    b.ok("LOGIN abc newpass1")  # mat khau moi da luu vao file
+    log = srv.read("logs/server.log")
+    assert "newpass1" not in log and "wrongpw" not in log
+    assert re.search(r"\[abc\] PASSWD \*{6} -> OK PASSWD", log)
+
+
 def test_server_full(srv):
     time.sleep(0.2)
     conns = []
