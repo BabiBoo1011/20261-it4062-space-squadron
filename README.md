@@ -102,53 +102,51 @@ Rương xuất hiện ngẫu nhiên. Người chơi trả lời câu hỏi (tr�
 - [x] Xác định kết quả cuộc chơi – 1đ
 - [x] Ghi log hoạt động – 1đ
 
-## 🏗️ Kiến trúc dự kiến
+## 🏗️ Kiến trúc
 
 ```
-+-----------+        TCP Socket        +-------------------+
-|  Client 1 | <----------------------> |                   |
-+-----------+                          |      SERVER       |
-+-----------+                          |  - Quản lý TK     |
-|  Client 2 | <----------------------> |  - Quản lý phiên  |
-+-----------+                          |  - Quản lý đội    |
-     ...                               |  - Game logic     |
-+-----------+                          |  - Ghi log        |
-|  Client N | <----------------------> |                   |
-+-----------+                          +-------------------+
++-----------+                          +----------------------------------------+
+|  Client 1 | <------ TCP Socket ----> |                 SERVER                 |
++-----------+                          |  main.c   : vong lap select(), nhan    |
++-----------+                          |             lenh va phan phoi xu ly    |
+|  Client 2 | <----------------------> |  auth.c   : tai khoan, dang nhap       |
++-----------+                          |  team.c   : doi, yeu cau, loi moi,     |
+     ...                               |             thach dau                  |
++-----------+                          |  match.c  : tran dau, phi thuyen       |
+|  Client N | <----------------------> |  chest.c  : ruong kho bau, cau hoi     |
++-----------+                          |  logger.c : ghi log hoat dong          |
+                                       +----------------------------------------+
 ```
 
-- **Ngôn ngữ:** C (chuẩn C99/C11)
+- **Ngôn ngữ:** C (chuẩn C99)
 - **Thư viện mạng:** POSIX Socket API (`socket`, `bind`, `listen`, `accept`, `send`, `recv`)
-- **Giao thức:** TCP, tự định nghĩa giao thức tầng ứng dụng, có cơ chế đóng gói/tách thông điệp (xử lý truyền dòng)
-- **Xử lý đồng thời ở server:** `select()`, một luồng
-- **Lưu trữ:** file văn bản cho tài khoản, bộ câu hỏi và log
-- **Môi trường:** Linux, biên dịch bằng `gcc` + `Makefile`
+- **Giao thức:** TCP, giao thức tầng ứng dụng dạng văn bản tự định nghĩa (mỗi thông điệp 1 dòng, xem [`docs/protocol.md`](docs/protocol.md)). Phần đóng gói/tách thông điệp nằm ở `common/framing.c`
+- **Xử lý đồng thời ở server:** I/O multiplexing bằng `select()` trong một luồng, timeout 1 giây để xử lý hết hạn yêu cầu và thả rương
+- **Lưu trữ:** file văn bản: tài khoản `data/accounts.txt`, bộ câu hỏi `data/questions.txt`, log `logs/server.log`
+- **Môi trường:** Linux (hoặc WSL), biên dịch bằng `gcc` + `Makefile`
 
-## 📁 Cấu trúc thư mục (dự kiến)
+## 📁 Cấu trúc thư mục
 
 ```
 .
-├── server/       # Mã nguồn server (.c, .h)
-├── client/       # Mã nguồn client (.c, .h)
-├── common/       # Định nghĩa giao thức, cấu trúc thông điệp dùng chung
-├── data/         # Dữ liệu tài khoản, bộ câu hỏi
-├── logs/         # File log hoạt động
-├── docs/         # Tài liệu thiết kế, đặc tả giao thức
+├── server/
+│   ├── main.c        # Vòng lặp select(), phân phối lệnh, xử lý từng lệnh
+│   ├── auth.c/.h     # Đăng ký, đăng nhập, đổi mật khẩu, thắng/thua
+│   ├── team.c/.h     # Đội chơi, yêu cầu tham gia, lời mời, thách đấu
+│   ├── match.c/.h    # Trận đấu và trạng thái phi thuyền
+│   ├── chest.c/.h    # Rương kho báu và bộ câu hỏi
+│   └── logger.c/.h   # Ghi log hoạt động (che mật khẩu)
+├── client/main.c     # Client dòng lệnh (gõ HELP để xem lệnh)
+├── common/
+│   ├── protocol.h    # Hằng số đề bài và tên lệnh
+│   └── framing.c/.h  # Xử lý truyền dòng TCP
+├── data/questions.txt  # Bộ câu hỏi cho rương kho báu
+├── docs/protocol.md  # Đặc tả giao thức
+├── tests/            # Bộ kiểm thử tự động (Python)
+├── logs/             # File log khi chạy server (không đưa lên git)
 ├── Makefile
 └── README.md
 ```
-
-## 🗓️ Kế hoạch thực hiện (sơ bộ)
-
-| Giai đoạn | Nội dung |
-|-----------|----------|
-| 1 | Phân tích đề tài, thiết kế giao thức & định dạng thông điệp |
-| 2 | Cài đặt socket server/client, xử lý truyền dòng |
-| 3 | Tài khoản, phiên đăng nhập, phân quyền |
-| 4 | Quản lý đội chơi |
-| 5 | Thách đấu, logic trận đấu, rương kho báu |
-| 6 | Cửa hàng, tấn công, sửa tàu, xác định kết quả |
-| 7 | Ghi log, kiểm thử, hoàn thiện báo cáo |
 
 ## 🚀 Hướng dẫn build & chạy
 
