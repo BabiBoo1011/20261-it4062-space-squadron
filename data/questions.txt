@@ -4,9 +4,37 @@ MCQ|Ham nao tren socket server dung de chap nhan ket noi moi?|bind|listen|accept
 MCQ|Trong mo hinh OSI, tang nao chiu trach nhiem dinh tuyen goi tin?|Physical|Data Link|Network|Transport|C
 MCQ|Cong mac dinh cua giao thuc SSH la gi?|22|23|25|53|A
 MCQ|Ky thuat I/O multiplexing nao dung fd_set tren Linux?|epoll|select|fork|pthread|B
+MCQ|Cong mac dinh cua giao thuc HTTPS la bao nhieu?|80|443|8080|8443|B
+MCQ|Ham nao dung tren TCP client de chu dong thiet lap ket noi toi server?|bind|listen|accept|connect|D
+MCQ|Hang so nao bieu dien kieu socket huong ket noi TCP trong C?|SOCK_DGRAM|SOCK_STREAM|SOCK_RAW|SOCK_SEQPACKET|B
+MCQ|Ho dia chi nao duoc dung cho IPv4 trong lap trinh socket POSIX?|AF_UNIX|AF_INET|AF_INET6|AF_PACKET|B
+MCQ|Ham nao chuyen so nguyen 16-bit tu byte order cua host sang network?|htonl|htons|ntohl|ntohs|B
+MCQ|Khi TCP peer dong ket noi binh thuong, ham recv() se tra ve gia tri nao?|0|-1|1|EOF|A
+MCQ|Tuy chon socket nao cho phep bind lai cong ngay sau khi server khoi dong lai?|SO_KEEPALIVE|SO_BROADCAST|SO_REUSEADDR|SO_RCVTIMEO|C
+MCQ|Giao thuc nao dung de cap phat dia chi IP dong cho thiet bi trong mang LAN?|ARP|DHCP|ICMP|SNMP|B
+MCQ|Giao thuc nao anh xa dia chi IPv4 sang dia chi vat ly MAC trong mang LAN?|RARP|DNS|ARP|NAT|C
+MCQ|Dia chi IPv4 gom bao nhieu bit?|16|32|64|128|B
+MCQ|Dia chi IPv6 gom bao nhieu bit?|32|64|96|128|D
+MCQ|Co TCP nao duoc bat trong goi tin dau tien cua qua trinh bat tay 3 buoc?|ACK|FIN|SYN|RST|C
+MCQ|Ham nao chuyen chuoi dia chi IP dang van ban sang dang nhi phan trong C?|inet_pton|inet_ntop|getaddrinfo|htons|A
+MCQ|Trong mo hinh OSI co tat ca bao nhieu tang?|4|5|6|7|D
 SHORT|Giao thuc phan giai ten mien thanh dia chi IP la gi?|DNS
 SHORT|Cong mac dinh cua giao thuc DNS la bao nhieu?|53
 SHORT|Dia chi IPv4 loopback cua may cuc bo la gi?|127.0.0.1
 SHORT|Giao thuc nao gui tin nhan theo dang datagram khong ket noi?|UDP
 SHORT|Lenh nao dung de kiem tra ket noi mang toi mot host qua ICMP?|ping
 SHORT|Trong TCP, bat tay may buoc duoc thuc hien khi thiet lap ket noi? (nhap so)|3
+SHORT|Cong mac dinh cua giao thuc HTTPS la gi? (nhap so)|443
+SHORT|Cong mac dinh cua giao thuc truyen file FTP (kenh dieu khien) la bao nhieu?|21
+SHORT|Cong mac dinh cua giao thuc gui email SMTP la bao nhieu?|25
+SHORT|Mo hinh tham chieu mang 7 tang cua ISO co ten viet tat la gi?|OSI
+SHORT|Ham he thong nao gan mot dia chi IP va cong cuc bo cho socket?|bind
+SHORT|Ham nao dua TCP server socket vao trang thai lang nghe ket noi?|listen
+SHORT|Don vi du lieu o tang Mang (Network) trong mo hinh OSI thuong goi la gi? (tieng Anh)|packet
+SHORT|Ky thuat bien doi dia chi IP rieng sang IP cong cong khi ra Internet viet tat la gi?|NAT
+SHORT|Giao thuc truyen sieu van ban tren Web co ten viet tat la gi?|HTTP
+SHORT|Macro nao trong C dung de xoa rong tap fd_set truoc khi goi select()?|FD_ZERO
+SHORT|Macro nao trong C dung de kiem tra mot socket co san sang trong fd_set sau select()?|FD_ISSET
+SHORT|Co TCP nao dung de ket thuc ket noi mot cach binh thuong?|FIN
+SHORT|Dia chi quang ba (limited broadcast) cua IPv4 la gi?|255.255.255.255
+SHORT|Truong nao trong header IPv4 giam di 1 qua moi router de chong lap vo han? (viet tat)|TTL
