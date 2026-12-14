@@ -19,7 +19,7 @@ Trong trận, người chơi trả lời câu hỏi để mở rương kho báu,
 | 1   | Nguyễn Danh Khải     | 20235750 |     |
 | 2   | Đinh Đức Mạnh        | 20235774 |     |
 | 3   | Nguyễn Trọng Hoàng   | 20235725 |     |
-| 4   | -                    | -        | -   |
+| 4   | Lê Minh Dũng         | 20235686 | -   |
 
 ## 🎮 Luật chơi
 
