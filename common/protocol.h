@@ -46,6 +46,7 @@
 #define CMD_LOGIN    "LOGIN"
 #define CMD_LOGOUT   "LOGOUT"
 #define CMD_WHOAMI   "WHOAMI"
+#define CMD_PASSWD   "PASSWD"
 
 /* Lenh quan ly doi */
 #define CMD_TEAM_CREATE    "TEAM_CREATE"

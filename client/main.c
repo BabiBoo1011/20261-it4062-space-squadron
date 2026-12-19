@@ -13,7 +13,7 @@
 
 static void print_help(void) {
     printf("=== DANH SACH LENH ===\n"
-           "  REGISTER <u> <p> | LOGIN <u> <p> | LOGOUT | WHOAMI\n"
+           "  REGISTER <u> <p> | LOGIN <u> <p> | LOGOUT | WHOAMI | PASSWD <cu> <moi>\n"
            "  TEAM_CREATE <t> | TEAM_LIST | TEAM_MEMBERS <t> | TEAM_DELETE | TEAM_LEAVE\n"
            "  TEAM_JOIN <t> | TEAM_APPROVE <u> | TEAM_REJECT <u> | TEAM_KICK <u>\n"
            "  TEAM_INVITE <u> | INVITE_ACCEPT <t> | INVITE_DECLINE <t>\n"

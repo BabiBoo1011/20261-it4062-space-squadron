@@ -1075,7 +1075,7 @@ static int max_args(const char *cmd) {
         CMD_TEAM_LEAVE, CMD_START, CMD_STATUS, CMD_SHIPS,
     };
     if (strcmp(cmd, CMD_REGISTER) == 0 || strcmp(cmd, CMD_LOGIN) == 0 ||
-        strcmp(cmd, CMD_BUY) == 0 || strcmp(cmd, CMD_ATTACK) == 0) return 2;
+        strcmp(cmd, CMD_PASSWD) == 0 || strcmp(cmd, CMD_BUY) == 0 || strcmp(cmd, CMD_ATTACK) == 0) return 2;
     for (size_t i = 0; i < sizeof(none) / sizeof(none[0]); i++) {
         if (strcmp(cmd, none[i]) == 0) return 0;
     }
@@ -1154,6 +1154,22 @@ static void handle_line(ClientSlot *cli, const char *line) {
     } else if (!cli->logged_in) {
         log_event("ACCESS", "Denied unauthenticated command");
         send_line(fd, "ERR 401 login required");
+    } else if (strcmp(cmd, CMD_PASSWD) == 0) {
+        if (n != 3) {
+            send_line(fd, "ERR 400 usage: PASSWD <old_pass> <new_pass>");
+        } else {
+            int rc = auth_change_password(cli->username, arg1, arg2);
+            if (rc == AUTH_OK) {
+                log_event("AUTH", "Password changed");
+                send_line(fd, "OK PASSWD");
+            } else if (rc == AUTH_ERR_WRONG_PW) {
+                send_line(fd, "ERR 420 wrong password");
+            } else if (rc == AUTH_ERR_INVALID) {
+                send_line(fd, "ERR 400 invalid new password");
+            } else {
+                send_line(fd, "ERR 404 account not found");
+            }
+        }
     } else if (strcmp(cmd, CMD_WHOAMI) == 0) {
         Team *t = team_find_by_member(cli->username);
         const char *st = match_find_by_user(cli->username) ? "IN_MATCH"
